@@ -1,16 +1,15 @@
-FROM node:22-alpine AS build
-WORKDIR /app
-COPY package*.json ./
+FROM node:22-alpine AS ui
+WORKDIR /app/frontend
+COPY frontend/package*.json ./
 RUN npm ci
-COPY . .
+COPY frontend/ ./
 RUN npm run build
-
-FROM node:22-alpine
-ENV NODE_ENV=production
+FROM python:3.12-slim
 WORKDIR /app
-COPY package*.json ./
-RUN npm ci --omit=dev && npm cache clean --force
-COPY --from=build /app/dist ./dist
-COPY server ./server
+ENV APP_ENV=production PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
+COPY backend/requirements.txt backend/requirements.txt
+RUN pip install --no-cache-dir -r backend/requirements.txt
+COPY backend/ backend/
+COPY --from=ui /app/frontend/dist frontend/dist
 EXPOSE 3001
-CMD ["npm", "start"]
+CMD ["python", "-m", "backend"]
